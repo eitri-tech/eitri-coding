@@ -101,7 +101,7 @@ Use **only** these versions — no substitutions:
 
 - `eitri start` — Start the development environment with live reload
 - `eitri app start` — Start N Eitri-Apps when in a directory containing `app-config.yaml`
-- `eitri push-version` — Deploy a new version. Add `--shared` for shared-type apps. **Always increment the `version` in `eitri-app.conf.js` before running.** After pushing a shared app, update its pinned version in the `eitri-app.conf.js` of **every** app that consumes it, not only the one you were working on. When merging branches, check the shared version wasn't already taken and bump again if it was.
+- `eitri push-version` — Deploy a new version. Add `--shared` for shared-type apps. **Always increment the `version` in `eitri-app.conf.js` before running.** Most Eitri Shopping workspaces don't run it by hand: a GitHub Action (`.github/workflows/`, often through `check_and_push.js`) runs it on merge into `main` for every app whose version went up, so the bump goes in the PR and you never run `push-version` there. After pushing a shared app, update its pinned version in the `eitri-app.conf.js` of **every** app that consumes it, not only the one you were working on. When merging branches, check the shared version wasn't already taken and bump again if it was.
 - `eitri theme sync | create | publish` — Manage the Luminus theme (see *Theme* below).
 - `eitri app snapshot [-b <branch-name>] [-v]` — A testable build of the application's code, without a version or a publish (see *Snapshots* below).
 

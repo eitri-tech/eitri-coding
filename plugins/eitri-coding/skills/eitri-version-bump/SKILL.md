@@ -25,10 +25,7 @@ has already been incremented relative to the PR's base branch. This is the
 moment the bump is most often forgotten, because the code is already
 written and nothing else triggers the reminder. If the version did not
 change, run the flow below **before** opening the PR; if it did, just
-confirm the version to the user. Many projects' CI runs `eitri
-push-version` on merge only when that version changed, or only when it is
-greater than the version already published in the Console, so a missing
-bump means nothing gets published. A version another branch (such as
+confirm the version to the user. A version another branch (such as
 `develop`) already published counts as taken: bump past it.
 
 Skip the check for a PR that only promotes an already versioned branch
@@ -37,6 +34,22 @@ Skip the check for a PR that only promotes an already versioned branch
 release rules: `AGENTS.md` / `CLAUDE.md`, `check_and_push.js`,
 `.github/workflows/` and `bitbucket-pipelines.yml`. They win over this
 skill.
+
+## Who publishes
+
+Find out before reminding. Search the workspace's `.github/workflows/`
+and `bitbucket-pipelines.yml` for `push-version` or `check_and_push`.
+
+- **CI publishes** (most Eitri Shopping workspaces). A GitHub Action runs
+  `eitri push-version` when a PR is merged into `main` (on
+  `pull_request` closed and merged, or on `push` to `main`), either
+  directly or through `check_and_push.js`. It publishes only the apps
+  whose `version` changed, or is greater than the one already published,
+  and uses the conf's message. So the bump belongs **in the PR**: an app
+  merged without one is silently not published. Never run `eitri
+  push-version` yourself here, and do not tell the user to.
+- **No release CI**. The developer runs `eitri push-version` by hand and
+  the version must be bumped before it. Run it only when the user asks.
 
 Also activate when the user mentions "bump", "version", "versão",
 "push-version", "deploy", "publish", "publicar", "pull request" or "PR".
@@ -48,11 +61,18 @@ Also activate when the user mentions "bump", "version", "versão",
 
    > 📦 **Current version:** `X.Y.Z` (in `eitri-app.conf.js`)
 
-2. **Remind the user** that the version must be incremented before
-   `eitri push-version`:
+2. **Remind the user** why the bump matters, per *Who publishes*:
 
-   > ⚠️ **Version reminder:** Before running `eitri push-version`,
-   > increment the version in `eitri-app.conf.js`.
+   - CI publishes:
+
+     > ⚠️ **Version reminder:** bump the version in this PR. The GitHub
+     > Action publishes on merge into `main` only the apps whose version
+     > went up.
+
+   - No release CI:
+
+     > ⚠️ **Version reminder:** before running `eitri push-version`,
+     > increment the version in `eitri-app.conf.js`.
 
 3. **Ask for the bump type:**
    - **patch** (e.g. `1.2.3` → `1.2.4`) — fixes, visual tweaks, internal
@@ -96,8 +116,8 @@ Also activate when the user mentions "bump", "version", "versão",
 6. **If the user declines the bump**, respect that — they may want to do
    it manually later. Just confirm they are aware:
 
-   > 👍 No problem. Remember to increment the version before the next
-   > `eitri push-version`.
+   > 👍 No problem. Remember to bump it before this PR is merged (CI
+   > publishes) or before the next `eitri push-version` (no release CI).
 
 ## Rules
 
