@@ -116,3 +116,65 @@ test("a path that does not exist is an error", () => {
     assert.equal(out.status, 1)
     assert.match(out.stderr, /ENOENT/)
 })
+
+const realConf = (keyQuote, messageKey) => [
+    "module.exports = {",
+    `\t${keyQuote}name${keyQuote}: 'eitri-shopping-x-pdp',`,
+    `\t${keyQuote}version${keyQuote}: '1.0.12',`,
+    ...(messageKey ? [`\t${keyQuote}${messageKey}${keyQuote}: 'old',`] : []),
+    `\t${keyQuote || "'"}eitri-app-dependencies${keyQuote || "'"}: {`,
+    "\t\t'eitri-shopping-x-shared': { isEitriAppShared: true, version: '1.0.6' },",
+    "\t\t'i18n': { options: { fallbackLng: 'pt-BR' }, version: '14.1.2' }",
+    "\t},",
+    "}",
+    "",
+].join("\n")
+const loadCjs = (src) => {
+    const module = { exports: {} }
+    new Function("module", src)(module)
+    return module.exports
+}
+
+for (const keyQuote of ["'", '"', ""]) {
+    test(`module.exports with ${keyQuote || "bare"} keys: bumps the app, not a dependency's version`, () => {
+        const dir = workspace({ "eitri-app.conf.js": realConf(keyQuote) })
+        assert.equal(run(dir, "patch", "eitri-app.conf.js", "-m", "New PDP").status, 0)
+        const conf = loadCjs(read(dir))
+        assert.equal(conf.version, "1.0.13")
+        assert.equal(conf.versionMessage, "New PDP")
+        assert.equal(conf["eitri-app-dependencies"]["eitri-shopping-x-shared"].version, "1.0.6")
+        assert.equal(conf["eitri-app-dependencies"].i18n.version, "14.1.2")
+        assert.equal(Object.keys(conf["eitri-app-dependencies"]).length, 2)
+        assert.match(read(dir), new RegExp(`\\t${keyQuote}versionMessage${keyQuote}: 'New PDP',\\n`))
+    })
+}
+
+test("an existing messageVersion is the one updated, as shared libraries read it first", () => {
+    const dir = workspace({ "eitri-app.conf.js": realConf("'", "messageVersion") })
+    assert.equal(run(dir, "minor", "eitri-app.conf.js", "-m", "New").status, 0)
+    const conf = loadCjs(read(dir))
+    assert.equal(conf.version, "1.1.0")
+    assert.equal(conf.messageVersion, "New")
+    assert.equal(conf.versionMessage, undefined)
+})
+
+test("a multi-line message becomes one line, since CI reads the message with grep", () => {
+    const dir = workspace({ "eitri-app.conf.js": realConf("'", "versionMessage") })
+    assert.equal(run(dir, "patch", "eitri-app.conf.js", "-m", "First line\n\n  second line").status, 0)
+    assert.equal(loadCjs(read(dir)).versionMessage, "First line second line")
+})
+
+test("a named file that cannot be bumped is an error", () => {
+    const dir = workspace({ "eitri-app.conf.js": "module.exports = { name: 'x' }\n" })
+    const out = run(dir, "patch", "eitri-app.conf.js")
+    assert.equal(out.status, 1)
+    assert.match(out.stderr, /No semver version found/)
+})
+
+test("a message with quotes is written but warns, since CI shells it into push-version -m '...'", () => {
+    const dir = workspace({ "eitri-app.conf.js": conf("    version: '1.0.0',\n") })
+    const out = run(dir, "patch", "-m", "Fix user's cart")
+    assert.equal(out.status, 0)
+    assert.match(out.stderr, /quotes in the message can break CI/)
+    assert.doesNotMatch(run(dir, "patch", "-m", "Fix cart").stderr, /Warning/)
+})

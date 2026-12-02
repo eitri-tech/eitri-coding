@@ -20,11 +20,23 @@ description: >-
 remind the developer to bump the version.
 
 **Before creating or updating a pull request** in an Eitri project, check
-whether the version in `eitri-app.conf.js` has already been incremented
-relative to the base branch. This is the moment the bump is most often
-forgotten, because the code is already written and nothing else triggers
-the reminder. If the version did not change, run the flow below **before**
-opening the PR; if it did, just confirm the version to the user.
+whether the top-level `version` of each changed app's `eitri-app.conf.js`
+has already been incremented relative to the PR's base branch. This is the
+moment the bump is most often forgotten, because the code is already
+written and nothing else triggers the reminder. If the version did not
+change, run the flow below **before** opening the PR; if it did, just
+confirm the version to the user. Many projects' CI runs `eitri
+push-version` on merge only when that version changed, or only when it is
+greater than the version already published in the Console, so a missing
+bump means nothing gets published. A version another branch (such as
+`develop`) already published counts as taken: bump past it.
+
+Skip the check for a PR that only promotes an already versioned branch
+(for example `develop` → `main` in projects whose CI republishes on
+`main` without a new `push-version`). When unsure, read the project's
+release rules: `AGENTS.md` / `CLAUDE.md`, `check_and_push.js`,
+`.github/workflows/` and `bitbucket-pipelines.yml`. They win over this
+skill.
 
 Also activate when the user mentions "bump", "version", "versão",
 "push-version", "deploy", "publish", "publicar", "pull request" or "PR".
@@ -51,7 +63,13 @@ Also activate when the user mentions "bump", "version", "versão",
      rewrite
    - **Not now** — the user will bump manually later
 
-4. **Suggest a `versionMessage`** based on the changes made in the task.
+4. **Suggest a version message** based on the changes made in the task.
+   The script writes it to the conf file's existing message field
+   (`versionMessage` or `messageVersion`, whichever the file already has)
+   and adds `versionMessage` when there is none. Keep it to one line with
+   no `'` or `"`: several CI scripts pass it to `eitri push-version -m
+   '<message>'` in a shell command or extract it with `sed`, and a quote
+   breaks the publish. The script warns when it sees one.
    The message is **mandatory** — every bump must have a description. It
    should be short and descriptive (one line). Examples:
 
@@ -69,6 +87,11 @@ Also activate when the user mentions "bump", "version", "versão",
    ```
 
    Replace `<SKILL_DIR>` with the absolute path of this skill's directory.
+   Always pass the conf file path(s) explicitly. Without paths the script
+   bumps every `eitri-app.conf.js` up to two levels deep, which in a
+   workspace can include unrelated apps (old copies in a `backup/` folder,
+   for example). It edits only the exported object's top-level `version`,
+   never the `version` pins inside `eitri-app-dependencies`.
 
 6. **If the user declines the bump**, respect that — they may want to do
    it manually later. Just confirm they are aware:
@@ -85,8 +108,15 @@ Also activate when the user mentions "bump", "version", "versão",
   Suggest a message based on what was done in the task.
 - **If the task was trivial** (e.g. only read code, answered a question,
   changed no files), there is no need to remind.
-- **In multi-app workspaces** (`app-config.yaml`), identify which app was
-  changed and offer the bump only for it.
+- **In multi-app workspaces**, map each changed file to the nearest
+  `eitri-app.conf.js` above it (not `app-config.yaml`, which may omit
+  apps such as `-v2` copies; skip archive folders like `backup/`) and
+  offer the bump for each changed app, passing all their conf files in one
+  run.
+- **A changed shared app** (`*-shared`) also needs its pin in the
+  consuming apps' `eitri-app-dependencies` raised to the new version, and
+  those consumers bumped too, when they use what changed. The script never
+  edits pins: update them by hand, then include the consumers in the run.
 - **Show the current version** before proposing the bump so the user has
   context.
 - **After the bump**, show the new version and confirm the file was
