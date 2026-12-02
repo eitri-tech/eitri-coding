@@ -4,7 +4,7 @@ description: >-
   Semver bump reminder and automation for Eitri projects. ALWAYS activate
   when finishing any coding task in an Eitri project — remind the user to
   increment the version in eitri-app.conf.js (patch or minor) and offer to
-  run the bump through the Python script. Also activate BEFORE creating or
+  run the bump through the Node script. Also activate BEFORE creating or
   updating a pull request (or committing to one) in an Eitri project, and
   whenever the user mentions "bump", "version", "versão", "push-version",
   "deploy", "publish", "publicar", "pull request" or "PR" in the context
@@ -65,7 +65,7 @@ Also activate when the user mentions "bump", "version", "versão",
 5. **Run the script** with the `--message` flag (always required):
 
    ```bash
-   python3 "<SKILL_DIR>/scripts/bump_version.py" <patch|minor|major> <path/to/eitri-app.conf.js> --message "description of the changes"
+   node "<SKILL_DIR>/scripts/bump_version.mjs" <patch|minor|major> <path/to/eitri-app.conf.js> --message "description of the changes"
    ```
 
    Replace `<SKILL_DIR>` with the absolute path of this skill's directory.
@@ -96,5 +96,5 @@ Also activate when the user mentions "bump", "version", "versão",
 
 ## Script location
 
-The Python script lives at:
-[bump_version.py](./scripts/bump_version.py)
+The Node script (no dependencies, `node --test` in `scripts/` runs its tests) lives at:
+[bump_version.mjs](./scripts/bump_version.mjs)
