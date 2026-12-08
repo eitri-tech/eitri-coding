@@ -252,10 +252,9 @@ Commit this to the project's `.claude/settings.json` so every collaborator gets 
 
 </details>
 
-## Contributing
+Maintainers: `plugin.json` pins `version`, so users only receive a release when that string changes. Bump it in every release PR, in both `plugins/eitri-coding/.claude-plugin/plugin.json` and `plugins/eitri-coding/plugin.json`.
 
-<details>
-<summary><b>Repository structure</b></summary>
+## Repository structure
 
 ```
 AGENT_SETUP.md                   # Install prompt for AI agents (linked from Quick start)
@@ -282,12 +281,6 @@ plugins/eitri-coding/
     eitri-claude-design-migrate/ # Claude Design → Eitri
     eitri-typescript-migrate/    # JS → TS migration
 ```
-
-</details>
-
-**Releasing:** `plugin.json` pins `version`, so users only receive a release when it changes. Bump it in every release PR, in both `plugins/eitri-coding/.claude-plugin/plugin.json` and `plugins/eitri-coding/plugin.json`.
-
-**Testing against another MCP environment:** the Claude Code manifest reads `EITRI_MANAGER_MCP_URL` and falls back to production.
 
 ## License
 
