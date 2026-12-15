@@ -217,6 +217,7 @@ Outside Claude Code, start a session in an Eitri project with *"use the eitri-sp
 | `eitri-device` | Screenshots, taps, swipes, typing and live DOM/console inspection on Android (ADB + CDP) and the iOS Simulator (idb + WebKit Inspector) | Python 3, ADB or idb |
 | `site-clone` | Captures a live URL with Playwright and rebuilds it in Eitri, FastStore or React | Node.js (installs Playwright on first run) |
 | `create-app` | *"Create an Eitri app for the store &lt;url&gt;"*: organization, application, mini-apps, remote config, theme and icon in the Console, plus a local repo styled like the store and published to `dev` | MCP login, Node.js, Eitri CLI (`eitri login`) |
+| `app-clone` | Reads an Android app like a site — its stack, layouts/styles/tokens, icons, texts, endpoints and (with the owner's authorization) its code — plus a scrolled capture of each screen, and rebuilds it 1:1 in Eitri; `create-app` uses it to start from a store's app | Node.js, ADB + a Google Play emulator or phone, Java 17+ (apktool/jadx), `uv` or `pipx` (hermes-dec) |
 | `figma-scrape` | Extracts a Figma selection into a design bundle | `FIGMA_TOKEN` |
 | `figma-to-eitri` | Ports a Figma bundle or local `.fig` file into Eitri views | — |
 | `eitri-claude-design-migrate` | Ports Claude Design output into Luminus + Bifrost views | — |
@@ -275,6 +276,7 @@ plugins/eitri-coding/
     eitri-shopping/              # Commerce SDKs (VTEX, Wake, Shopify)
     eitri-device/                # Device & simulator automation (tools/android.py, ios.py, webinspect.py)
     site-clone/                  # Live website → rebuild (scripts/scrape.mjs, shot.mjs)
+    app-clone/                   # Android app → rebuild (scripts/playstore.mjs, device.mjs, apk.mjs, link.mjs)
     create-app/                  # Store URL → complete Eitri app (scripts/, references/, `npm test`)
     figma-scrape/                # Figma URL → design bundle
     figma-to-eitri/              # Design bundle / .fig → Eitri views

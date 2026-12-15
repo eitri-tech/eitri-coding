@@ -1,0 +1,9 @@
+{
+  "name": "app-clone-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Capture and source-extraction tools of the app-clone skill: Play Store lookup, adb capture with scroll stitching, APK stack detection and resource/code extraction, screen-to-source linking. No npm dependencies: decoders (apktool, jadx, hermes-dec) are fetched on demand by tools.mjs.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

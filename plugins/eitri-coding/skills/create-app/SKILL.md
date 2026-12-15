@@ -1,6 +1,6 @@
 ---
 name: create-app
-description: Create a complete Eitri shopping app for a store from its URL — organization, application, environments, mini-apps, slug aliases, remote config, Luminus v1 + v2 theme and app icon in the Eitri Console, plus a local repo built from the platform's template, rebuilt to look like the store (site-clone), pushed and published to dev for preview in Eitri Play. Use when the user says "create an Eitri app for the store <url>", "criar um app Eitri para a loja <url>", "new Eitri app from <site>", "demo app for this prospect", or otherwise wants a new Eitri app made from an existing VTEX, Wake or Shopify store.
+description: Create a complete Eitri shopping app for a store from its URL — organization, application, environments, mini-apps, slug aliases, remote config, Luminus v1 + v2 theme and app icon in the Eitri Console, plus a local repo built from the platform's template, rebuilt to look like the store (site-clone), pushed and published to dev for preview in Eitri Play. Use when the user says "create an Eitri app for the store <url>", "criar um app Eitri para a loja <url>", "new Eitri app from <site>", "demo app for this prospect", or otherwise wants a new Eitri app made from an existing VTEX, Wake or Shopify store — including from the store's Android app ("clone the app <Play Store name>", "criar a partir do app da loja"), through app-clone.
 ---
 
 # create-app
@@ -26,6 +26,49 @@ Turns a store URL into a working Eitri app. Three tools do the work — never mi
 - **English and Portuguese.** Every mini-app ships `src/locales/en` and `src/locales/pt` with the same keys, and every interface text you add goes through `t()` in both (Phase 2 → Translations; `i18n.mjs check` is the gate before each push). The store's own copy — captured sections, CMS defaults, product data — stays in the store's language.
 - **Mini-apps are named `eitri-shopping-<app-name>-<alias>`** — slug, name, title, folder and `eitri app start` workspace alike (`eitri-shopping-seara-home`, `eitri-shopping-seara-shared`), as in the production shopping apps. `wire-app.mjs` derives every name from `--project <app-name>` and moves the template's `shopping-vtex-template-*` folders on `apply`: never pass, type or invent another shape (`<app-name>-home`, a `-app` suffix, the template's folder names).
 - **Production writes are explicit.** A new app's `prod` environment is empty, so writing its config/aliases with `allowProduction: true` is expected — but say so in the confirmation summary.
+
+## From an Android app
+
+When the user names the store's app (a Google Play name or link, or a package like `br.com.loja`) instead of — or
+besides — its site, the app is the **look** and the site stays the **data**: platform, account, CMS home content,
+pages to compare and the integrations still come from the site, while structure, components and exact values
+come from the app through the sibling `app-clone` skill (`${CLAUDE_SKILL_DIR}/../app-clone` — read its SKILL.md
+and `references/stacks.md` first). Every phase below runs as written, with these changes:
+
+- **Phase 0**: also `node <app-clone>/scripts/device.mjs doctor` (a Google Play emulator or a phone; fix from
+  app-clone's `references/device.md`) and `node <app-clone>/scripts/tools.mjs check`.
+- **Phase 1**: `playstore.mjs search` / `details --out .eitri/playstore.json`; its `storeUrl` is the `<url>` for
+  `detect-store` (`storeHostFrom: "privacy"` is only a hint: confirm the site). Add to the one-message questions the
+  package (when the first candidate is not obviously the store's) and the **authorization level**
+  (app-clone `references/authorization.md`: `resources` for a prospect, `code` only with the owner's written
+  authorization). No site at all: take `platform` and `account`/`shopDomain` from `app-source/endpoints.json`
+  (after step 3 below) and ask the user to confirm them; the site-only steps (`analyze-store`'s home, probes)
+  become gaps.
+- **Phase 2, step 2**: also gitignore `/app-source/` (it holds the app's files) and `/app-capture/`.
+- **Phase 2, step 3**: the site captures and `screens.mjs` run as written (they find the pages and hold the
+  data). Then app-clone's workflow steps 2–5 into the repo: `install`, `normalize`, `pull --out app-source`,
+  `apk.mjs stack` and `extract`, and one `device.mjs capture <screen> --out app-capture` per screen of
+  `.eitri/screens.json`, **same names** (`home`, `listing`, `pdp`, `cart`, `login`), opened with
+  `--url <that screen's store page>` when the app's App Links cover it, else by navigation; then `link.mjs` on
+  each. After `analyze-store`, add `app-source/endpoints.json` → `integrations` the site did not show to
+  `.eitri/store-features.json`, and its `sdks` as `native` gaps.
+- **Phase 2, step 4 (brand)**: colors, radius and font families from `app-source/tokens.json` → `theme` (exact),
+  not from the site. Fonts: `font-faces.mjs` with the same families — the site's own files (`--capture
+  scrape/home`) or Google; an app-only font with no https host is a gap. **App icon**: the Play listing's
+  `icon512` (512 px, square) is the first candidate — upload it as `imageUrl` when it is the store's mark; run
+  `app-icon.mjs` only if it is not.
+- **Phase 2, step 6 (bottom bar)**: skip `bottom-bar.mjs capture` — copy `app-capture/home/bottom-nav/` (its
+  `bar.json`, `store-bar.png`, `icons/`) to `.eitri/bottom-bar/` and go on with `apply` and `sync`. The app's own
+  labels and icons (`menus.json`, `icons/*.svg`) win over the site's.
+- **Confirmation gate**: add the app (package, version, stack), the authorization level and who gave it, and the
+  native SDK gaps.
+- **Phase 4**: per screen, the spec is `app-capture/<screen>/SOURCES.md` and its section crops, translated with
+  app-clone's `references/android-to-luminus.md`; compare against the app with
+  `browser-preview.mjs … --compare app-capture/<screen>/screenshots/375-fullpage.png`. `fidelity.mjs` measures
+  the site, not the app: use it only where the app has no source for a value. Each Phase 4 brief
+  (`references/phase4-brief.md`) names the screen's `SOURCES.md`, its stack and the app capture.
+- **Phase 5**: `device.mjs reset`. The handoff states the authorization level, which screens were built from
+  sources and which from measurements, and the app-only gaps (`FLAG_SECURE` screens, Flutter parts, native SDKs).
 
 ## Phase 0 — Preconditions
 
