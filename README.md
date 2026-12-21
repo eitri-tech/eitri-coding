@@ -218,6 +218,7 @@ Outside Claude Code, start a session in an Eitri project with *"use the eitri-sp
 | `site-clone` | Captures a live URL with Playwright and rebuilds it in Eitri, FastStore or React | Node.js (installs Playwright on first run) |
 | `create-app` | *"Create an Eitri app for the store &lt;url&gt;"*: organization, application, mini-apps, remote config, theme and icon in the Console, plus a local repo styled like the store and published to `dev` | MCP login, Node.js, Eitri CLI (`eitri login`) |
 | `investigate-errors` | *"What happened to &lt;app&gt; today?"*: reads the Eitri-App error logs behind the Matrix Log Monitor, finds when the spike began and whether other apps spiked with it, isolates the failing call, lines it up with what changed (publishes, config, themes, builds, incidents), sizes the impact on checkouts and sales and recommends a fix | MCP login as an Eitri ADMIN |
+| `ab-testing` | *"A/B test the new PDP"*: hypothesis and decision rule, the variant revision with analytics tagged by mini-app version, sample size, the test in `dev` then production with approval, errors and changes while it runs, the statistical evaluation and publishing the winner | MCP login (writes need the organization's ADMIN or ORG_ADMIN role), Eitri CLI |
 | `figma-scrape` | Extracts a Figma selection into a design bundle | `FIGMA_TOKEN` |
 | `figma-to-eitri` | Ports a Figma bundle or local `.fig` file into Eitri views | — |
 | `eitri-claude-design-migrate` | Ports Claude Design output into Luminus + Bifrost views | — |
@@ -278,6 +279,7 @@ plugins/eitri-coding/
     site-clone/                  # Live website → rebuild (scripts/scrape.mjs, shot.mjs)
     create-app/                  # Store URL → complete Eitri app (scripts/, references/, `npm test`)
     investigate-errors/          # Error spike → cause, scope, impact and next step (logs, changes, sales via MCP)
+    ab-testing/                  # A/B test of a mini-app: plan, run, evaluate, publish the winner (via MCP)
     figma-scrape/                # Figma URL → design bundle
     figma-to-eitri/              # Design bundle / .fig → Eitri views
     eitri-claude-design-migrate/ # Claude Design → Eitri
