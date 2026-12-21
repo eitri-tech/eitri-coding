@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "eitri-coding",
-  "version": "1.9.0",
-  "description": "Eitri Specialist — builds mobile apps using Eitri with Luminus + Bifrost, drives them on Android devices and iOS simulators, connects to the Eitri Manager MCP, clones live websites into Eitri views, creates complete Eitri apps from a store URL, and investigates production error spikes",
+  "version": "1.10.0",
+  "description": "Eitri Specialist — builds mobile apps using Eitri with Luminus + Bifrost, drives them on Android devices and iOS simulators, connects to the Eitri Manager MCP, clones live websites into Eitri views, creates complete Eitri apps from a store URL, investigates production error spikes, and runs A/B tests of mini-apps",
   "author": {
     "name": "Eitri",
     "url": "https://eitri.tech"
@@ -10,7 +10,7 @@
   "homepage": "https://eitri.tech",
   "repository": "https://github.com/eitri-tech/eitri-coding",
   "license": "Apache-2.0",
-  "keywords": ["eitri", "luminus", "bifrost", "mobile", "webview", "android", "ios", "mcp", "site-clone", "create-app", "observability"],
+  "keywords": ["eitri", "luminus", "bifrost", "mobile", "webview", "android", "ios", "mcp", "site-clone", "create-app", "observability", "ab-testing"],
   "extensions": {
     "com.openai": {
       "interface": {
@@ -23,7 +23,8 @@
         "defaultPrompt": [
           "Create a new screen in this Eitri-App.",
           "Run the app on my Android device and check for errors.",
-          "What happened to my app's errors today?"
+          "What happened to my app's errors today?",
+          "A/B test a new version of my checkout."
         ]
       }
     }
