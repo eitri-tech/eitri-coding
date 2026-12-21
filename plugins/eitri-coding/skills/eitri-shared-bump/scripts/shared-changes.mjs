@@ -359,15 +359,15 @@ function releasesIn(ctx, prefix, libName, anchors, pinned, target) {
 			out.push({ version: t.version, messageVersion: publishMessage(c), sha: t.sha.slice(0, 7), via: 'tag' })
 		}
 	}
-	if (!out.length) {
-		// no usable tags (sibling workspaces): fall back to the conf history
-		for (const [version, hits] of anchors.scan()) {
-			if (cmpVer(version, pinned) > 0 && cmpVer(version, target) <= 0) {
-				out.push({ version, messageVersion: hits[0].message, sha: hits[0].sha.slice(0, 7), via: 'conf-history' })
-			}
+	// Tags can cover only some versions (sibling workspaces, shared tag namespace): fill the gaps
+	// from the conf history for every version no validated tag covers. A validated tag wins.
+	const tagged = new Set(out.map(r => r.version))
+	for (const [version, hits] of anchors.scan()) {
+		if (!tagged.has(version) && cmpVer(version, pinned) > 0 && cmpVer(version, target) <= 0) {
+			out.push({ version, messageVersion: hits[0].message, sha: hits[0].sha.slice(0, 7), via: 'conf-history' })
 		}
-		out.sort((a, b) => cmpVer(a.version, b.version))
 	}
+	out.sort((a, b) => cmpVer(a.version, b.version))
 	return out
 }
 
