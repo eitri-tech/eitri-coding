@@ -1,6 +1,6 @@
 ---
 name: eitri-shared-bump
-description: 'Awareness report for shared-library bumps in an Eitri project — what was FIXED, ADDED, BROKEN (breaking changes), which NEW REMOTE-CONFIG KEYS the new code needs, and which KNOWN ISSUES exist between the version a project pins and the version it is about to pin (or the latest). Covers every shared Eitri-App linked in `eitri-app-dependencies` (`isEitriAppShared: true`): the public `eitri-shopping-vtex-shared`, `eitri-shopping-wake-shared`, `eitri-shopping-shopify-shared` (repo `eitri-tech/eitri-shopping-services-shared`) and any sibling shared folder of the workspace (e.g. a client `*-shared` app listed in `app-config.yaml`). ALWAYS invoke this skill: (1) when a hook reports outdated or bumped shared pins; (2) right after any edit to a `version` inside `eitri-app-dependencies`, and before finishing a task whose diff changes one; (3) when the user asks to update/bump/upgrade a shared library, asks "what changed in the shared", "is it safe to bump", or reviews/opens a dependency-update PR. It reports; it never changes pins by itself.'
+description: Use when bumping a shared Eitri-App pin, reviewing a shared-library bump, or answering what changed in a shared library. Reports changes, configuration needs, and project impact.
 allowed-tools: Read, Grep, Glob, Bash, WebFetch, Agent
 ---
 
@@ -37,18 +37,20 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/eitri-shared-bump/scripts/shared-changes.mjs"
 ```
 
 - No flags: every linked shared, pinned (oldest pin) → latest.
-- Bump in progress (the hook tells you `lib: A → B`): `--only <lib> --from A --to B`. The report then also includes `skipped` — what lies between B and the latest, so the user sees what they are *not* taking.
-- `--pins-changed` lists pins changed in the working tree/branch vs the base branch (what triggered you). If the default branch is not `main`/`master`/`develop`/`trunk`, pass `--base <ref>`; when no base resolves the output carries a `warning` and only uncommitted bumps are visible.
+- Bump in progress: `--only <lib> --from A --to B`. The report then also includes `skipped` — what lies between B and the latest, so the user sees what they are *not* taking.
+- `--pins-changed` lists pins changed in the working tree/branch vs the base branch for PR review. If the default branch is not `main`/`master`/`develop`/`trunk`, pass `--base <ref>`; when no base resolves the output carries a `warning` and only uncommitted bumps are visible.
 - `--no-fetch` skips `git fetch` of the cache (a failed fetch is an error, not a silent stale read; if you use `--no-fetch` after one, tell the user the data may be stale); first run clones (~1 s, blobs are lazy, a full report can take tens of seconds).
+
+After an Edit or Write to `eitri-app.conf.js`, Claude Code suggests this skill once per session for each new or changed shared pin at its new version.
 
 Needs `git` and network for the upstream clone. If the clone/fetch fails, **say so and stop for that library** — do not reconstruct a changelog from memory or from this skill's notes.
 
 Key fields per library: `status` (`outdated` / `up-to-date` / `ahead-of-main`), `versionSkew` (apps pin different versions of the same library — flag it), `changelogMd` (a `CHANGELOG.md` of the library, when it exists — prefer it), and `changelog`:
 
 - `releases[]` — one per published version in the range, with its `messageVersion` (the publish message CI uses; usually the best one-liner). The tag commit carries it in the library's `eitri-app.conf.js`.
-- `commits[]` — subject, body, files, `merge`, `touchesPublicSurface`, `touchesConf`. Merge commits carry the PR number/branch name.
+- `commits[]` — subject, body, files, `merge`, `touchesPublicSurface`, `touchesConf`. Merge commits carry the PR number/branch name. If `commits` is truncated, `notes` shows the count and `--max-commits` raises the limit for both the target range and `skipped`.
 - `remoteConfigKeys.added/removed` — keys the code in the range started/stopped reading (`getContent('…')`, `appConfigs.*`, `providerInfo.*`, `storePreferences.*`), with the files. A heuristic: confirm in the diff.
-- `from` / `to` — anchors `{sha, via: tag|conf-history, ambiguous, why}`. **If `ambiguous` or `notes` is non-empty, tell the user the range may include or miss changes** (tags are shared by all `*-shared` libraries; versions get rolled back and re-bumped) and name the candidates.
+- `from` / `to` — anchors `{sha, via: tag|conf-history, ambiguous, why}`. **If an anchor is `ambiguous` or `notes` is non-empty, tell the user the range may include or miss changes** (tags are shared by all `*-shared` libraries; versions get rolled back and re-bumped) and name the candidates.
 - `unreleased` — commits on `main` after the target release; `exportDiff` — the `git diff` commands for the public surface; `skipped` — the same analysis for target → latest when the target is below the latest.
 - `gitDir` (upstream) + anchor SHAs let you run `git --git-dir <gitDir> diff <from> <to> -- <lib>/<path>` yourself.
 
@@ -105,7 +107,7 @@ unless a known issue in it is fixed in a later one> · <checklist>
 
 Recommendation rules: move to the version that fixes the user's problem, not blindly to the newest (same rule as `eitri-shopping` Step 6); if the lowest good version has a known issue fixed later, say so; if apps pin different versions, recommend aligning them. Checklist after a bump: bump each touched app's own `version`; in a workspace with a sibling shared, bump the sibling's `version` (+ `versionMessage`) and re-pin it in the apps; shared libraries publish first; confirm remote-config keys exist in every environment; run on a device/simulator (`eitri-device`) through the flows the changes touch.
 
-When invoked at the **end of a task** because pins changed, compare what the diff actually pinned against what you reported: flag a pin that does not match the target the user asked for, apps left on an old pin, or a sibling shared not re-bumped.
+When reviewing a completed bump, compare what the diff actually pinned against what you reported: flag a pin that does not match the target the user asked for, apps left on an old pin, or a sibling shared not re-bumped.
 
 ## What not to do
 

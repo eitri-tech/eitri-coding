@@ -214,7 +214,7 @@ Outside Claude Code, start a session in an Eitri project with *"use the eitri-sp
 | `eitri-luminus` | Luminus UI component reference (no raw HTML tags) | — |
 | `eitri-bifrost` | Bifrost native bridge reference: navigation, storage, HTTP, camera, deeplinks… | — |
 | `eitri-shopping` | Commerce SDKs for VTEX, Wake and Shopify | — |
-| `eitri-shared-bump` | Before bumping an `eitri-shopping-*-shared` pin, reports what was fixed, added, broken, new remote-config keys and known issues (rebuilt from git, since the shared repo has no changelog). Hooks warn on outdated pins, on pin edits and at the end of a task with a pin changed | Node.js, git |
+| `eitri-shared-bump` | Before bumping an `eitri-shopping-*-shared` pin, reports what was fixed, added, broken, new remote-config keys and known issues (rebuilt from git, since the shared repo has no changelog). Claude Code suggests the skill when an Edit or Write adds a shared pin or changes its version | Node.js, git |
 | `eitri-device` | Screenshots, taps, swipes, typing and live DOM/console inspection on Android (ADB + CDP) and the iOS Simulator (idb + WebKit Inspector) | Python 3, ADB or idb |
 | `site-clone` | Captures a live URL with Playwright and rebuilds it in Eitri, FastStore or React | Node.js (installs Playwright on first run) |
 | `create-app` | *"Create an Eitri app for the store &lt;url&gt;"*: organization, application, mini-apps, remote config, theme and icon in the Console, plus a local repo styled like the store and published to `dev` | MCP login, Node.js, Eitri CLI (`eitri login`) |
@@ -268,7 +268,7 @@ plugins/eitri-coding/
   .mcp.json                      # Eitri Manager MCP server (Claude Code)
   plugin.json                    # Agent Plugins v1 manifest (Codex, Hermes)
   mcp.json                       # Eitri Manager MCP server (Agent Plugins v1)
-  hooks/                         # Claude Code hooks: loads eitri-specialist in Eitri projects; shared-bump awareness (SessionStart/PostToolUse/Stop)
+  hooks/                         # Claude Code hooks: loads eitri-specialist in Eitri projects; suggests eitri-shared-bump on shared pin edits (PostToolUse)
   skills/
     eitri-specialist/            # Entry point
     eitri-luminus/               # Luminus UI reference

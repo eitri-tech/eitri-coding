@@ -16,9 +16,8 @@
 // Usage:
 //   node shared-changes.mjs [--root DIR] [--only LIB] [--from A] [--to B] [--no-fetch] [--max-commits N]
 //        full JSON report (needs git; first run clones the upstream repo into a cache)
-//   node shared-changes.mjs --check            one line per outdated / skewed pin (cached, network-light)
 //   node shared-changes.mjs --pins-changed     shared pins changed in the working tree/branch vs the base branch
-//   node shared-changes.mjs --hook EVENT       hook entry point (SessionStart | PostToolUse | Stop), payload on stdin
+//   node shared-changes.mjs --hook             PostToolUse hook entry point, payload on stdin
 //
 // Zero dependencies. Node >= 18.
 
@@ -31,12 +30,10 @@ import vm from 'node:vm'
 
 const UPSTREAM_REPO = 'eitri-tech/eitri-shopping-services-shared'
 const UPSTREAM_URL = `https://github.com/${UPSTREAM_REPO}.git`
-const UPSTREAM_RAW = `https://raw.githubusercontent.com/${UPSTREAM_REPO}/main`
 const CACHE_ROOT = path.join(
 	process.env.CLAUDE_PLUGIN_DATA || process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'),
 	'eitri-coding'
 )
-const CHECK_TTL_MS = 6 * 60 * 60 * 1000
 const CONF = 'eitri-app.conf.js'
 const SCAN_LIMIT = 80 // conf-touching commits inspected when a tag cannot anchor a version
 
@@ -328,7 +325,11 @@ function changelog(ctx, prefix, libName, pinned, target, { headRef, light = fals
 	if (git(['merge-base', '--is-ancestor', from.sha, to.sha], ctx) === null) {
 		res.notes.push(`${pinned} is not an ancestor of ${target} on this history — range may be meaningless (pin ahead of main, or diverged branches).`)
 	}
-	res.commits = commitsBetween(ctx, from.sha, to.sha, prefix).slice(0, MAX_COMMITS)
+	const commits = commitsBetween(ctx, from.sha, to.sha, prefix)
+	res.commits = commits.slice(0, MAX_COMMITS)
+	if (res.commits.length < commits.length) {
+		res.notes.push(`Showing ${res.commits.length} of ${commits.length} commits. Raise the limit with --max-commits.`)
+	}
 	res.remoteConfigKeys = remoteConfigKeys(ctx, from.sha, to.sha, prefix)
 	if (light) return res
 
@@ -369,65 +370,6 @@ function releasesIn(ctx, prefix, libName, anchors, pinned, target) {
 	}
 	out.sort((a, b) => cmpVer(a.version, b.version))
 	return out
-}
-
-// ---------- fast check (hook) ----------
-async function rawVersion(name, signal) {
-	try {
-		const r = await fetch(`${UPSTREAM_RAW}/${name}/${CONF}`, { signal })
-		if (!r.ok) return null
-		const c = evalConf(await r.text())
-		return c && c.version ? String(c.version) : null
-	} catch {
-		return null
-	}
-}
-
-async function checkLines(start) {
-	const { apps } = discoverApps(start)
-	const links = collectLinks(apps)
-	if (!links.length) return []
-	const cacheFile = path.join(CACHE_ROOT, 'check-cache.json')
-	let cache = {}
-	try {
-		cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
-	} catch {}
-	const ctrl = new AbortController()
-	const deadline = setTimeout(() => ctrl.abort(), 6000) // global, below the hook timeout
-	const rows = await Promise.all(
-		links.map(async l => {
-			let latest = null
-			let kind = 'external'
-			if (l.sibling) {
-				kind = 'sibling'
-				latest = String(l.sibling.conf.version)
-			} else if (/^eitri-shopping-.+/.test(l.name)) {
-				kind = 'upstream'
-				const c = cache[l.name]
-				if (c && Date.now() - c.at < CHECK_TTL_MS) latest = c.version
-				else {
-					latest = await rawVersion(l.name, ctrl.signal)
-					if (latest) cache[l.name] = { at: Date.now(), version: latest }
-				}
-			}
-			return { l, kind, latest }
-		})
-	)
-	clearTimeout(deadline)
-	try {
-		fs.mkdirSync(CACHE_ROOT, { recursive: true })
-		fs.writeFileSync(cacheFile, JSON.stringify(cache))
-	} catch {}
-	const lines = []
-	for (const { l, kind, latest } of rows) {
-		const pins = uniqSorted(l.pins.map(p => p.version))
-		if (latest && cmpVer(pins[0], latest) < 0) {
-			lines.push(`${l.name} (${kind}): pinned ${pins.join(', ')}${pins.length > 1 ? ' (apps differ)' : ''} → latest ${latest}`)
-		} else if (pins.length > 1) {
-			lines.push(`${l.name} (${kind}): apps pin different versions (${pins.join(', ')})`)
-		}
-	}
-	return lines
 }
 
 // ---------- pins changed in the working tree / branch ----------
@@ -490,24 +432,18 @@ function pinsChanged(start) {
 }
 
 // ---------- markers (dedupe hook nudges) ----------
-// Markers only throttle nudges; they expire (TTL) so a later, different bump is never silenced
-// by an old acknowledgement, and a missing session id cannot suppress anything permanently.
-const MARKER_TTL_MS = 12 * 60 * 60 * 1000
-const markerFile = key => path.join(CACHE_ROOT, 'markers', crypto.createHash('sha1').update(key).digest('hex').slice(0, 20))
-const hasMarker = key => {
+function isFreshPin(session, lib, version) {
+	if (!session) return true
+	const key = JSON.stringify([session, lib, version])
+	const file = path.join(CACHE_ROOT, 'markers', crypto.createHash('sha1').update(key).digest('hex').slice(0, 20))
 	try {
-		return Date.now() - fs.statSync(markerFile(key)).mtimeMs < MARKER_TTL_MS
-	} catch {
-		return false
+		fs.mkdirSync(path.dirname(file), { recursive: true })
+		fs.writeFileSync(file, '', { flag: 'wx' })
+	} catch (e) {
+		return e.code !== 'EEXIST'
 	}
+	return true
 }
-function setMarker(key) {
-	try {
-		fs.mkdirSync(path.dirname(markerFile(key)), { recursive: true })
-		fs.writeFileSync(markerFile(key), new Date().toISOString())
-	} catch {}
-}
-const reportedKey = (root, lib, from, to) => `reported:${root}:${lib}:${from}→${to}`
 
 // ---------- full report ----------
 async function report(start) {
@@ -571,7 +507,6 @@ async function report(start) {
 				entry.note = 'Linked shared Eitri-App with no known source repo — ask the user where its history lives.'
 			}
 			if (entry.target) {
-				setMarker(reportedKey(root, l.name, from, entry.target))
 				entry.status = cmpVer(from, entry.latest) < 0 ? 'outdated' : cmpVer(pinned.at(-1), entry.latest) > 0 ? 'ahead-of-main' : 'up-to-date'
 			}
 		} catch (e) {
@@ -584,10 +519,6 @@ async function report(start) {
 
 // ---------- hooks ----------
 const emit = obj => process.stdout.write(JSON.stringify(obj) + '\n')
-const ctxOut = (event, text) => emit({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })
-const describe = c => `${c.lib}: ${c.from.join(', ') || '(new)'} → ${c.to.join(', ') || '(removed)'} (${c.apps.join(', ')})`
-const cmdFor = c => `--only ${c.lib}${c.from.length ? ` --from ${c.from[0]}` : ''}${c.to.length ? ` --to ${c.to.at(-1)}` : ''}`
-
 async function readStdin() {
 	if (process.stdin.isTTY) return {}
 	const chunks = []
@@ -599,65 +530,39 @@ async function readStdin() {
 	}
 }
 
-async function hook(event) {
+async function hook() {
 	const p = await readStdin()
-	const session = p.session_id || 'nosession'
-	const cwd = p.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd()
-	const skill = '`eitri-coding:eitri-shared-bump`'
-
-	if (event === 'SessionStart') {
-		const lines = await checkLines(cwd)
-		if (!lines.length) return
-		ctxOut(
-			event,
-			`SHARED LIBRARY UPDATES DETECTED in this Eitri project:\n${lines.map(l => `- ${l}`).join('\n')}\n` +
-				`MANDATORY: invoke the ${skill} skill now and give the user a short awareness summary — what was fixed, added, broken, which new remote-config keys are needed and known issues — so they can decide on the bump. Report only: do not edit pins or versions unless the user asks.`
-		)
-	} else if (event === 'PostToolUse') {
-		const file = p.tool_input && (p.tool_input.file_path || p.tool_input.path)
-		if (!file || path.basename(file) !== CONF) return
-		const { root, changes } = pinsChanged(path.dirname(file))
-		const fresh = changes.filter(c => c.to.length && !hasMarker(`post:${session}:${root}:${c.lib}@${c.to.join(',')}`))
-		if (!fresh.length) return
-		for (const c of fresh) setMarker(`post:${session}:${root}:${c.lib}@${c.to.join(',')}`)
-		ctxOut(
-			event,
-			`SHARED PIN CHANGED in ${CONF}:\n${fresh.map(c => `- ${describe(c)}`).join('\n')}\n` +
-				`MANDATORY: before moving on, invoke the ${skill} skill to validate this bump (report: fixed / added / breaking / new remote-config keys / known issues / impact here). Suggested run: ${fresh.map(c => `shared-changes.mjs ${cmdFor(c)}`).join(' ; ')}. Finish the pending edits across the other apps first if the user asked for a workspace-wide bump, then report once.`
-		)
-	} else if (event === 'Stop') {
-		if (p.stop_hook_active) return
-		const { root, changes } = pinsChanged(cwd)
-		const pending = changes.filter(
-			c =>
-				c.to.length &&
-				!hasMarker(reportedKey(root, c.lib, c.from[0] || '', c.to.at(-1))) &&
-				!hasMarker(`stop:${session}:${root}:${c.lib}:${c.from.join(',')}→${c.to.join(',')}`)
-		)
-		if (!pending.length) return
-		for (const c of pending) setMarker(`stop:${session}:${root}:${c.lib}:${c.from.join(',')}→${c.to.join(',')}`)
-		emit({
-			decision: 'block',
-			reason:
-				`This task changes shared-library pins that were not validated yet:\n${pending.map(c => `- ${describe(c)}`).join('\n')}\n` +
-				`Before finishing, invoke the ${skill} skill and give the user the awareness report (fixed / added / breaking / new remote-config keys / known issues / impact here), and check the pins match the intended target in every app (and the sibling shared, if any, was re-bumped). Suggested run: ${pending.map(c => `shared-changes.mjs ${cmdFor(c)}`).join(' ; ')}.`
-		})
-	}
+	const file = p?.tool_input?.file_path
+	const original = p?.tool_response?.originalFile
+	if (typeof file !== 'string' || path.basename(file) !== CONF) return
+	if (original !== null && typeof original !== 'string') return
+	const before = original === null ? null : evalConf(original)
+	if (original !== null && !before) return
+	const oldPins = sharedDeps(before)
+	const newPins = sharedDeps(readConf(path.resolve(p.cwd || process.cwd(), file)))
+	const changes = Object.entries(newPins)
+		.filter(([lib, version]) => oldPins[lib] !== version && isFreshPin(p.session_id, lib, version))
+		.map(([lib, version]) => `- ${lib}: ${oldPins[lib] || '(new)'} → ${version}`)
+	if (!changes.length) return
+	emit({
+		hookSpecificOutput: {
+			hookEventName: 'PostToolUse',
+			additionalContext:
+				`Shared pins changed in ${CONF}:\n${changes.join('\n')}\n` +
+				'Suggested skill: `eitri-coding:eitri-shared-bump` to review the changes and their impact.'
+		}
+	})
 }
 
 // ---------- main ----------
 const start = path.resolve(opt('root', process.env.CLAUDE_PROJECT_DIR || process.cwd()))
 try {
-	if (flag('hook')) await hook(opt('hook', 'SessionStart'))
-	else if (flag('check')) {
-		const lines = await checkLines(start)
-		if (lines.length) process.stdout.write(lines.join('\n') + '\n')
-	} else if (flag('pins-changed')) console.log(JSON.stringify(pinsChanged(start), null, 2))
+	if (flag('hook')) await hook()
+	else if (flag('pins-changed')) console.log(JSON.stringify(pinsChanged(start), null, 2))
 	else console.log(JSON.stringify(await report(start), null, 2))
 } catch (e) {
-	if (!flag('hook') && !flag('check')) {
+	if (!flag('hook')) {
 		console.log(JSON.stringify({ error: String(e.message || e) }))
 		process.exitCode = 1
 	}
 }
-process.exit(process.exitCode || 0)
