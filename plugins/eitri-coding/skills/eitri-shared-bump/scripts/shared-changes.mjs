@@ -334,17 +334,19 @@ function changelog(ctx, prefix, libName, pinned, target, { headRef, light = fals
 	if (light) return res
 
 	res.exportDiff = ['src/export.js', 'src/export.ts'].map(f => `git diff ${from.sha.slice(0, 10)} ${to.sha.slice(0, 10)} -- ${prefix}${f}`)
-	res.releases = releasesIn(ctx, prefix, libName, anchors, pinned, target)
+	res.releases = releasesIn(ctx, prefix, libName, anchors, pinned, target, res.notes)
 	// "unreleased" = after the LATEST release, not after the target: releases between target and
 	// latest are published (they belong in `skipped`).
 	const latestAnchor = latest === target ? to : anchors.resolve(latest)
 	const un = git(['log', '--format=%h %ad %s', '--date=short', `${(latestAnchor || to).sha}..${headRef}`, '--', prefix || '.'], ctx)
-	res.unreleased = (un || '').split('\n').filter(Boolean).slice(0, 20)
+	const unreleased = (un || '').split('\n').filter(Boolean)
+	res.unreleased = unreleased.slice(0, 20)
+	if (unreleased.length > 20) res.notes.push(`Showing 20 of ${unreleased.length} unreleased commits.`)
 	return res
 }
 
 // one entry per published version in (pinned, target], with the publish message (`messageVersion`)
-function releasesIn(ctx, prefix, libName, anchors, pinned, target) {
+function releasesIn(ctx, prefix, libName, anchors, pinned, target, notes) {
 	const out = []
 	const tags = (git(['for-each-ref', 'refs/tags/shared-*', '--format=%(refname:short) %(objectname)'], ctx) || '')
 		.split('\n')
@@ -353,8 +355,7 @@ function releasesIn(ctx, prefix, libName, anchors, pinned, target) {
 		.map(([ref, sha]) => ({ version: ref.replace(/^shared-/, ''), sha }))
 		.filter(t => /^\d+(\.\d+)*$/.test(t.version) && cmpVer(t.version, pinned) > 0 && cmpVer(t.version, target) <= 0)
 		.sort((a, b) => cmpVer(a.version, b.version))
-		.slice(0, 40)
-	for (const t of tags) {
+	for (const t of tags.slice(0, 40)) {
 		const c = anchors.confAt(t.sha)
 		if (c && String(c.version) === t.version && (!c.name || c.name === libName)) {
 			out.push({ version: t.version, messageVersion: publishMessage(c), sha: t.sha.slice(0, 7), via: 'tag' })
@@ -369,6 +370,10 @@ function releasesIn(ctx, prefix, libName, anchors, pinned, target) {
 		}
 	}
 	out.sort((a, b) => cmpVer(a.version, b.version))
+	// Past the tag limit, a version the history does not cover either would be missing silently.
+	const listed = new Set(out.map(r => r.version))
+	const unchecked = tags.slice(40).filter(t => !listed.has(t.version)).map(t => t.version)
+	if (unchecked.length) notes.push(`Tagged versions past the 40-tag limit were not checked and may be missing from releases: ${unchecked.join(', ')}.`)
 	return out
 }
 

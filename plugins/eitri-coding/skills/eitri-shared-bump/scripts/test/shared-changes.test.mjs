@@ -200,3 +200,36 @@ test("hook stays silent for app-version-only edits, unrelated files and missing 
     assert.equal(hook(conf, undefined), "")
     nudge(hook(conf, config("app", "1.0.0", "1.0.0")), "1.0.0 → 1.1.0")
 })
+
+test("says so when the unreleased list is cut, and only then", t => {
+    const { release, report, write, commit, root } = history(t)
+    release("1.1.0")
+    const add = n => {
+        write("shared/src/export.js", "export default " + n)
+        commit(root, "Unreleased " + n)
+    }
+    for (let n = 1; n <= 20; n++) add(n)
+    const full = report().changelog
+    assert.equal(full.unreleased.length, 20)
+    assert.deepEqual(full.notes, [])
+    add(21)
+    const cut = report().changelog
+    assert.equal(cut.unreleased.length, 20)
+    assert.match(cut.notes.join("\n"), /20 of 21 unreleased commits/)
+})
+
+test("names the tagged versions left unchecked past the tag limit", t => {
+    const { release, report, tag, git, root } = history(t)
+    git(root, "switch", "-qc", "side")
+    for (let n = 1; n <= 40; n++) tag("1.0." + n, release("1.0." + n))
+    const last = release("1.0.41")
+    git(root, "switch", "-q", "main")
+    release("1.1.0")
+    const tagged40 = report().changelog
+    assert.equal(tagged40.releases.length, 41)
+    assert.deepEqual(tagged40.notes, [])
+    tag("1.0.41", last)
+    const cut = report().changelog
+    assert.equal(cut.releases.length, 41)
+    assert.match(cut.notes.join("\n"), /40-tag limit.*1\.0\.41/)
+})
