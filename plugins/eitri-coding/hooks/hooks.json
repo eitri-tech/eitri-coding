@@ -11,6 +11,25 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/eitri-app.conf.js)",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/shared-awareness.sh\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "if": "Write(**/eitri-app.conf.js)",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/shared-awareness.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }
